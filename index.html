@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banda 1 · Nodo IoT</title>
+<style>
+/* VOICE: tablero de planta, claro y directo. IDEA: el panel de operador de una banda transportadora.
+   PICTURE: la velocidad en grande con su indicador y la gráfica en vivo. COLOUR: azul UMNG, naranja para la acción.
+   TYPE: Inter. LAYOUT: una columna en el celular; dos columnas en el proyector. */
+:root{--bg:#F4F6FA;--card:#FFFFFF;--ink:#14213D;--soft:#55607A;--navy:#1F3864;--orange:#F7941D;--ok:#1E8E5A;--bad:#C62828;--line:#DDE3EE}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--navy);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px;line-height:1.2}
+header small{display:block;font-size:13px;opacity:.85;font-weight:400}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600;background:rgba(255,255,255,.15)}
+.dot{width:10px;height:10px;border-radius:50%;background:#aaa}
+main{max-width:1240px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 2px 8px rgba(20,33,61,.06)}
+.card h2{margin:0 0 10px;font-size:15px;color:var(--soft);font-weight:600}
+.speed{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.big{font-size:clamp(56px,12vw,110px);font-weight:800;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.big span{font-size:.3em;font-weight:600;color:var(--soft);margin-left:6px}
+.gauge{width:min(260px,100%);height:auto}
+.fig{position:relative;height:220px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.state{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.badge{padding:8px 14px;border-radius:12px;font-weight:700;font-size:16px;background:#E8ECF3}
+.badge.run{background:#DDF3E8;color:var(--ok)}.badge.stop{background:#FDE7C9;color:#9A5200}.badge.off{background:#F8DADA;color:var(--bad)}
+.alarm{display:none;margin-top:12px;padding:12px 14px;border-radius:12px;background:#FDECEA;color:var(--bad);font-weight:700}
+.alarm.show{display:block;animation:pulse 1s ease-in-out 3}
+@keyframes pulse{50%{opacity:.55}}
+label{font-weight:600}
+.sp{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--orange)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+button{font:inherit;font-size:20px;font-weight:800;min-height:64px;border-radius:14px;border:0;cursor:pointer;color:#fff}
+button:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.go{background:var(--ok)}.halt{background:var(--bad)}
+button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
+.log{font-size:14px;color:var(--soft);max-height:150px;overflow:auto;margin:0;padding-left:18px}
+.mini{margin:0 0 12px;font-size:18px}
+@media(max-width:899px){#ctl{order:-1}.gauge{width:180px}.fig{height:170px}}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Banda 1 · Nodo IoT <small>Clase modelo UMNG · supervisión y control por MQTT</small></h1>
+  <span class="pill"><span class="dot" id="dot"></span><span id="conn">Conectando…</span></span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Velocidad del motor</h2>
+    <div class="speed">
+      <div class="big" id="vel">--<span>rpm</span></div>
+      <svg class="gauge" viewBox="0 0 200 132" aria-label="Indicador de velocidad">
+        <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#E3E8F0" stroke-width="18" stroke-linecap="round"/>
+        <path id="arc" d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#F7941D" stroke-width="18" stroke-linecap="round" pathLength="100" stroke-dasharray="0 101" stroke-opacity="0"/>
+        <line id="spmark" x1="100" y1="110" x2="100" y2="22" stroke="#1F3864" stroke-width="4" stroke-linecap="round"/>
+        <text x="20" y="130" font-size="11" fill="#55607A" text-anchor="middle">0</text>
+        <text x="180" y="130" font-size="11" fill="#55607A" text-anchor="middle">200</text>
+      </svg>
+    </div>
+    <div class="state">
+      <span class="badge" id="estado">Estado: esperando datos</span>
+    </div>
+    <div class="alarm" id="alarma" role="alert"></div>
+    <h2 style="margin-top:16px">Últimos 60 s (naranja: velocidad · azul: consigna)</h2>
+    <div class="fig"><canvas id="chart" aria-label="Gráfica de velocidad y consigna"></canvas></div>
+  </section>
+
+  <section class="card" id="ctl">
+    <h2>Control remoto</h2>
+    <p class="mini">Velocidad actual: <b><span id="velMini">--</span> rpm</b></p>
+    <label for="sl">Consigna</label>
+    <div class="sp"><span id="spv">120</span> rpm</div>
+    <input id="sl" type="range" min="0" max="200" step="10" value="120" disabled>
+    <div class="btns">
+      <button class="go" id="bMarcha" disabled>MARCHA</button>
+      <button class="halt" id="bParo" disabled>PARO</button>
+    </div>
+    <p class="note">Al soltar el deslizador se envía la nueva consigna al nodo. El control PI sigue corriendo dentro del nodo: la red solo cambia la consigna.</p>
+    <h2 style="margin-top:16px">Eventos</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+<script>
+{
+  const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+  const BASE = 'umng-mfp/lab/banda1';
+  const T = {vel: BASE + '/velocidad', est: BASE + '/estado', ala: BASE + '/alarma', sp: BASE + '/consigna', cmd: BASE + '/comando'};
+
+  const $ = id => document.getElementById(id);
+  const hist = [];            // {t, v, sp}
+  let consigna = 120;
+
+  function hora(){ return new Date().toLocaleTimeString('es-CO', {hour12:false}); }
+  function evento(txt){
+    const li = document.createElement('li');
+    li.textContent = hora() + ' · ' + txt;
+    $('log').prepend(li);
+    while ($('log').children.length > 30) $('log').lastChild.remove();
+  }
+  function setConn(ok, txt){
+    $('conn').textContent = txt;
+    $('dot').style.background = ok ? '#3DDC84' : '#FF6B6B';
+    for (const el of [$('sl'), $('bMarcha'), $('bParo')]) el.disabled = !ok;
+  }
+  function setVel(v){
+    $('vel').firstChild.nodeValue = Math.round(v) + ' ';
+    const p = Math.max(0, Math.min(100, v / 2));
+    $('arc').setAttribute('stroke-dasharray', p + ' 101');
+    $('arc').setAttribute('stroke-opacity', p > 0 ? 1 : 0);
+    $('velMini').textContent = Math.round(v);
+    hist.push({t: Date.now(), v, sp: consigna});
+    while (hist.length && Date.now() - hist[0].t > 60000) hist.shift();
+    draw();
+  }
+  function setSpMark(){
+    const a = Math.PI * (1 - Math.min(200, consigna) / 200);
+    $('spmark').setAttribute('x2', (100 + 88 * Math.cos(a)).toFixed(1));
+    $('spmark').setAttribute('y2', (110 - 88 * Math.sin(a)).toFixed(1));
+  }
+  function setEstado(s){
+    const b = $('estado');
+    b.textContent = 'Estado: ' + s;
+    b.className = 'badge ' + (s === 'en marcha' ? 'run' : s === 'detenido' ? 'stop' : s === 'desconectado' ? 'off' : '');
+    evento('Estado del nodo: ' + s);
+  }
+
+  const cv = $('chart');
+  function draw(){
+    const W = cv.clientWidth, H = cv.clientHeight, r = window.devicePixelRatio || 1;
+    if (!W || !H) return;
+    cv.width = W * r; cv.height = H * r;
+    const c = cv.getContext('2d'); c.scale(r, r); c.clearRect(0, 0, W, H);
+    const pad = 30, now = Date.now();
+    const x = t => pad + (W - pad - 8) * (1 - (now - t) / 60000);
+    const y = v => H - 18 - (H - 30) * Math.min(200, Math.max(0, v)) / 200;
+    c.strokeStyle = '#E3E8F0'; c.fillStyle = '#55607A'; c.font = '11px system-ui'; c.lineWidth = 1;
+    for (const g of [0, 50, 100, 150, 200]) { c.beginPath(); c.moveTo(pad, y(g)); c.lineTo(W - 8, y(g)); c.stroke(); c.fillText(g, 2, y(g) + 4); }
+    const line = (key, color, w) => {
+      if (hist.length < 2) return;
+      c.strokeStyle = color; c.lineWidth = w; c.beginPath();
+      hist.forEach((p, i) => i ? c.lineTo(x(p.t), y(p[key])) : c.moveTo(x(p.t), y(p[key])));
+      c.stroke();
+    };
+    line('sp', '#1F3864', 2); line('v', '#F7941D', 3);
+  }
+  const ro = new ResizeObserver(draw); ro.observe(cv);
+
+  $('sl').addEventListener('input', e => { $('spv').textContent = e.target.value; });
+  let client = null;
+  function enviar(topic, msg){
+    if (client && client.connected) { client.publish(topic, String(msg), {qos: 1}); }
+  }
+  $('sl').addEventListener('change', e => { enviar(T.sp, e.target.value); evento('Consigna enviada: ' + e.target.value + ' rpm'); });
+  $('bMarcha').addEventListener('click', () => { enviar(T.cmd, 'marcha'); evento('Comando enviado: MARCHA'); });
+  $('bParo').addEventListener('click', () => { enviar(T.cmd, 'paro'); evento('Comando enviado: PARO'); });
+
+  setSpMark();
+  if (typeof mqtt === 'undefined') {
+    setConn(false, 'Sin librería MQTT (revise internet)');
+  } else {
+    client = mqtt.connect(BROKER, {clientId: 'panel-' + Math.random().toString(16).slice(2, 10), reconnectPeriod: 3000, connectTimeout: 10000, clean: true});
+    client.on('connect', () => {
+      setConn(true, 'Conectado al broker');
+      client.subscribe([T.vel, T.est, T.ala, T.sp], {qos: 1});
+      evento('Panel conectado al broker');
+    });
+    client.on('reconnect', () => setConn(false, 'Reconectando…'));
+    client.on('offline', () => setConn(false, 'Sin conexión'));
+    client.on('error', () => setConn(false, 'Error de conexión'));
+    client.on('message', (topic, payload) => {
+      const msg = payload.toString().trim();
+      if (topic === T.vel) { const v = parseFloat(msg); if (!isNaN(v)) setVel(v); }
+      else if (topic === T.est) setEstado(msg);
+      else if (topic === T.ala) { const a = $('alarma'); a.textContent = '⚠ ' + msg; a.classList.remove('show'); void a.offsetWidth; a.classList.add('show'); evento('ALARMA: ' + msg); }
+      else if (topic === T.sp) { const v = parseFloat(msg); if (!isNaN(v)) { consigna = v; $('sl').value = v; $('spv').textContent = Math.round(v); setSpMark(); } }
+    });
+  }
+}
+</script>
+</body>
+</html>

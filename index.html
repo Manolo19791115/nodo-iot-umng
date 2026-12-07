@@ -63,7 +63,7 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
         <path id="arc" d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#F7941D" stroke-width="18" stroke-linecap="round" pathLength="100" stroke-dasharray="0 101" stroke-opacity="0"/>
         <line id="spmark" x1="100" y1="110" x2="100" y2="22" stroke="#1F3864" stroke-width="4" stroke-linecap="round"/>
         <text x="20" y="130" font-size="11" fill="#55607A" text-anchor="middle">0</text>
-        <text x="180" y="130" font-size="11" fill="#55607A" text-anchor="middle">120</text>
+        <text x="180" y="130" font-size="11" fill="#55607A" text-anchor="middle">100</text>
       </svg>
     </div>
     <div class="state">
@@ -79,7 +79,7 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
     <p class="mini">Velocidad actual: <b><span id="velMini">--</span> rpm</b></p>
     <label for="sl">Consigna</label>
     <div class="sp"><span id="spv">60</span> rpm</div>
-    <input id="sl" type="range" min="0" max="120" step="5" value="60" disabled>
+    <input id="sl" type="range" min="0" max="100" step="5" value="60" disabled>
     <div class="btns">
       <button class="go" id="bMarcha" disabled>MARCHA</button>
       <button class="halt" id="bParo" disabled>PARO</button>
@@ -99,7 +99,7 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
 
   const $ = id => document.getElementById(id);
   const hist = [];            // {t, v, sp}
-  const VMAXP = 120;   // tope de la escala del panel [rpm]
+  const VMAXP = 100;   // tope de la escala del panel [rpm]
   let consigna = 60;
 
   function hora(){ return new Date().toLocaleTimeString('es-CO', {hour12:false}); }
@@ -146,7 +146,7 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
     const x = t => pad + (W - pad - 8) * (1 - (now - t) / 60000);
     const y = v => H - 18 - (H - 30) * Math.min(VMAXP, Math.max(0, v)) / VMAXP;
     c.strokeStyle = '#E3E8F0'; c.fillStyle = '#55607A'; c.font = '11px system-ui'; c.lineWidth = 1;
-    for (const g of [0, 30, 60, 90, 120]) { c.beginPath(); c.moveTo(pad, y(g)); c.lineTo(W - 8, y(g)); c.stroke(); c.fillText(g, 2, y(g) + 4); }
+    for (const g of [0, 25, 50, 75, 100]) { c.beginPath(); c.moveTo(pad, y(g)); c.lineTo(W - 8, y(g)); c.stroke(); c.fillText(g, 2, y(g) + 4); }
     const line = (key, color, w) => {
       if (hist.length < 2) return;
       c.strokeStyle = color; c.lineWidth = w; c.beginPath();

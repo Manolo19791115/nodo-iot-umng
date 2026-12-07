@@ -63,7 +63,7 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
         <path id="arc" d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#F7941D" stroke-width="18" stroke-linecap="round" pathLength="100" stroke-dasharray="0 101" stroke-opacity="0"/>
         <line id="spmark" x1="100" y1="110" x2="100" y2="22" stroke="#1F3864" stroke-width="4" stroke-linecap="round"/>
         <text x="20" y="130" font-size="11" fill="#55607A" text-anchor="middle">0</text>
-        <text x="180" y="130" font-size="11" fill="#55607A" text-anchor="middle">200</text>
+        <text x="180" y="130" font-size="11" fill="#55607A" text-anchor="middle">120</text>
       </svg>
     </div>
     <div class="state">
@@ -78,8 +78,8 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
     <h2>Control remoto</h2>
     <p class="mini">Velocidad actual: <b><span id="velMini">--</span> rpm</b></p>
     <label for="sl">Consigna</label>
-    <div class="sp"><span id="spv">120</span> rpm</div>
-    <input id="sl" type="range" min="0" max="200" step="10" value="120" disabled>
+    <div class="sp"><span id="spv">60</span> rpm</div>
+    <input id="sl" type="range" min="0" max="120" step="5" value="60" disabled>
     <div class="btns">
       <button class="go" id="bMarcha" disabled>MARCHA</button>
       <button class="halt" id="bParo" disabled>PARO</button>
@@ -99,7 +99,8 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
 
   const $ = id => document.getElementById(id);
   const hist = [];            // {t, v, sp}
-  let consigna = 120;
+  const VMAXP = 120;   // tope de la escala del panel [rpm]
+  let consigna = 60;
 
   function hora(){ return new Date().toLocaleTimeString('es-CO', {hour12:false}); }
   function evento(txt){
@@ -115,7 +116,7 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
   }
   function setVel(v){
     $('vel').firstChild.nodeValue = Math.round(v) + ' ';
-    const p = Math.max(0, Math.min(100, v / 2));
+    const p = Math.max(0, Math.min(100, v * 100 / VMAXP));
     $('arc').setAttribute('stroke-dasharray', p + ' 101');
     $('arc').setAttribute('stroke-opacity', p > 0 ? 1 : 0);
     $('velMini').textContent = Math.round(v);
@@ -124,7 +125,7 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
     draw();
   }
   function setSpMark(){
-    const a = Math.PI * (1 - Math.min(200, consigna) / 200);
+    const a = Math.PI * (1 - Math.min(VMAXP, consigna) / VMAXP);
     $('spmark').setAttribute('x2', (100 + 88 * Math.cos(a)).toFixed(1));
     $('spmark').setAttribute('y2', (110 - 88 * Math.sin(a)).toFixed(1));
   }
@@ -143,9 +144,9 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
     const c = cv.getContext('2d'); c.scale(r, r); c.clearRect(0, 0, W, H);
     const pad = 30, now = Date.now();
     const x = t => pad + (W - pad - 8) * (1 - (now - t) / 60000);
-    const y = v => H - 18 - (H - 30) * Math.min(200, Math.max(0, v)) / 200;
+    const y = v => H - 18 - (H - 30) * Math.min(VMAXP, Math.max(0, v)) / VMAXP;
     c.strokeStyle = '#E3E8F0'; c.fillStyle = '#55607A'; c.font = '11px system-ui'; c.lineWidth = 1;
-    for (const g of [0, 50, 100, 150, 200]) { c.beginPath(); c.moveTo(pad, y(g)); c.lineTo(W - 8, y(g)); c.stroke(); c.fillText(g, 2, y(g) + 4); }
+    for (const g of [0, 30, 60, 90, 120]) { c.beginPath(); c.moveTo(pad, y(g)); c.lineTo(W - 8, y(g)); c.stroke(); c.fillText(g, 2, y(g) + 4); }
     const line = (key, color, w) => {
       if (hist.length < 2) return;
       c.strokeStyle = color; c.lineWidth = w; c.beginPath();
